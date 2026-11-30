@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+
+	"github.com/Silo-Server/silo-server/internal/config"
 )
 
 // genresContentService serves fixed genre filters; other methods panic.
@@ -26,7 +28,9 @@ func TestHandleGenresListsAllWithoutLimit(t *testing.T) {
 	for i := range genres {
 		genres[i] = fmt.Sprintf("Genre %02d", i)
 	}
-	h := &ItemsHandler{content: &genresContentService{genres: genres}, codec: NewResourceIDCodec()}
+	codec := NewResourceIDCodec()
+	h := &ItemsHandler{content: &genresContentService{genres: genres}, codec: codec, mapper: newMapper(codec, &config.Config{})}
+	h.mapper.serverID = "server-1"
 	for _, tc := range []struct {
 		query     string
 		wantItems int
@@ -48,6 +52,11 @@ func TestHandleGenresListsAllWithoutLimit(t *testing.T) {
 		first := ""
 		if len(result.Items) > 0 {
 			first = result.Items[0].Name
+		}
+		for _, item := range result.Items {
+			if item.ServerID != "server-1" {
+				t.Errorf("%q: %s has ServerId=%q, want %q", tc.query, item.Name, item.ServerID, "server-1")
+			}
 		}
 		if len(result.Items) != tc.wantItems || result.TotalRecordCount != tc.wantTotal || first != tc.wantFirst {
 			t.Errorf("%q: items=%d total=%d first=%q, want %d, %d and %q", tc.query, len(result.Items), result.TotalRecordCount, first, tc.wantItems, tc.wantTotal, tc.wantFirst)

@@ -24,10 +24,12 @@ func (*manyStudiosContent) ListItemFilters(context.Context, *Session, url.Values
 }
 
 // Jellyfin returns every studio when Limit is absent, and Wholphin's studio
-// letter jump counts studios before a letter.
+// letter jump counts studios before a letter. jellyfin-web picks each card's
+// server from ServerId, so a studio without one crashes the Search page.
 func TestStudiosListsAllWithoutLimitAndHonorsNameBounds(t *testing.T) {
 	codec := NewResourceIDCodec()
 	h := &ItemsHandler{content: &manyStudiosContent{}, codec: codec, mapper: newMapper(codec, &config.Config{}), userData: &mockUserDataService{}}
+	h.mapper.serverID = "server-1"
 	for _, tc := range []struct {
 		query     string
 		wantItems int
@@ -45,6 +47,11 @@ func TestStudiosListsAllWithoutLimitAndHonorsNameBounds(t *testing.T) {
 		var result queryResultDTO
 		if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
 			t.Fatal(err)
+		}
+		for _, item := range result.Items {
+			if item.ServerID != "server-1" {
+				t.Errorf("%q: %s has ServerId=%q, want %q", tc.query, item.Name, item.ServerID, "server-1")
+			}
 		}
 		if len(result.Items) != tc.wantItems || result.TotalRecordCount != tc.wantTotal {
 			t.Errorf("%q: items=%d total=%d, want %d and %d", tc.query, len(result.Items), result.TotalRecordCount, tc.wantItems, tc.wantTotal)
